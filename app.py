@@ -42,9 +42,9 @@ FEATURES = [
 
 # Preloaded example: case 136 in case_show.csv (DFS = 1, 14.03 months).
 CASE_136 = {
-    "CEA": 16.97,
+    "CEA": 18.93,
     "CA199": 2.0,
-    "PNI": 0,
+    "PNI": 1,
     "dwi_firstorder_Skewness": -0.254144924,
     "subregion2_firstorder_Skewness": 1.526878775,
     "subregion4_firstorder_10Percentile": 0.236293492,
@@ -113,7 +113,7 @@ def render_force_plot(explainer, x_scaled, raw):
 # --------------------------------------------------------------------------- #
 # Page
 # --------------------------------------------------------------------------- #
-st.set_page_config(page_title="XGBoost-Cox Risk Model", layout="wide")
+st.set_page_config(page_title="MRX-CoxNet", layout="wide")
 
 st.markdown(
     """
@@ -212,9 +212,12 @@ with right:
             <div class="result-label">Predicted Risk Score (Hazard Ratio)</div>
             <div class="result-value">{risk:.4f}</div>
             <div class="result-note">
-              The model predicts a hazard ratio of {risk:.4f}. Larger values indicate
-              higher relative risk (shorter predicted survival). This case is in the
-              <b>{group}</b> group ({percentile:.1f}th percentile of the training cohort).
+                Predicted HR = {risk:.4f} (<b>{group}</b> group, {percentile:.1f}th percentile);
+                higher values indicate greater relative risk and shorter predicted survival.
+                <b>Note:</b> This result is for exploratory research and risk-stratification
+                reference only, based on the training cohort, and does not represent absolute
+                individual prognosis or medical advice. Clinical decisions should integrate
+                the patient's full history, findings, and preferences.
             </div>
             """,
             unsafe_allow_html=True,
