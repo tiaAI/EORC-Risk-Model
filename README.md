@@ -1,0 +1,107 @@
+# XGBoost-Cox 在线生存风险预测模型（Streamlit 部署包）
+
+本目录是**可直接上传到 GitHub 并部署到 Streamlit Community Cloud** 的完整项目，
+对应训练脚本 `xgboost_model.py` 产出的模型 `xgboost-cox-seed3517-fold0`
+（seed = 3517，fold = 0，10 个临床与影像组学特征）。
+
+## 目录内容
+
+| 文件 | 说明 |
+|---|---|
+| `app.py` | Streamlit 主程序：单样本预测、批量 CSV 预测、模型信息三个页签 |
+| `requirements.txt` | 依赖（版本与训练环境对齐，xgboost 固定为 2.0.3） |
+| `.python-version` | 指定 Python 3.11（Streamlit Cloud 读取该文件） |
+| `.streamlit/config.toml` | 主题与 headless 配置 |
+| `xgboost-cox-seed3517-fold0.json` | 训练好的 XGBoost Booster |
+| `scaler_params.npz` | `mean_` / `scale_` / `var_` / `n_samples_seen_`（n = 581） |
+| `risk_reference.csv` | 训练折 406 例的风险评分，用于百分位与分布参考 |
+
+## 本地运行
+
+```bash
+pip install -r requirements.txt
+streamlit run app.py
+```
+
+浏览器访问 `http://localhost:8501`。
+
+## 部署步骤（对应「写好代码 → 放 GitHub → 更新 Streamlit」）
+
+### 第 1 步：上传到 GitHub
+
+**推荐新建独立仓库**（与之前的 `PAS-Risk-Model` 分开，避免覆盖旧 app）：
+
+1. 打开 <https://github.com/new>，仓库名建议 `EORC-Risk-Model`（或按论文命名），
+   设为 **Public**，不要勾选初始化 README / .gitignore。
+2. 把本目录内**所有文件**（含 `.python-version`、`.streamlit/` 隐藏目录）上传到仓库根目录。
+   - 网页方式：仓库页 → `Add file` → `Upload files`，拖拽全部文件后提交。
+   - 命令行方式：
+     ```bash
+     cd EORC-Risk-Model
+     git init
+     git add -A
+     git commit -m "Add XGBoost-Cox online prediction app"
+     git branch -M main
+     git remote add origin https://github.com/tiaAI/EORC-Risk-Model.git
+     git push -u origin main
+     ```
+3. 确认仓库根目录能看到 `app.py` 和 `requirements.txt`。
+
+### 第 2 步：在 Streamlit Cloud 创建应用
+
+1. 打开 <https://share.streamlit.io/> 并用 GitHub 账号登录。
+2. 点击 **New app** → **Deploy a public app from an existing repository**
+   （新版界面为 `Create app` → `Deploy a public app from GitHub`）。
+3. 填写：
+   - **Repository**：`tiaAI/EORC-Risk-Model`
+   - **Branch**：`main`
+   - **Main file path**：`app.py`
+   - **App URL**（自定义域名前缀）：例如 `eorc-cox-risk`
+4. 展开 **Advanced settings**，确认 **Python version = 3.11**
+   （本项目通过 `.python-version` 指定）。
+5. 点击 **Deploy**。首次构建约需 3–8 分钟；日志中出现
+   `You can now view your Streamlit app in your browser` 即部署成功。
+
+### 第 3 步：后续更新
+
+Streamlit Cloud 会监听 `main` 分支：向 GitHub 推送新的 `app.py` 或模型文件后，
+应用会自动重启；也可在应用管理页点击 **Reboot app** 手动刷新。
+
+> 若希望复用旧仓库 `tiaAI/PAS-Risk-Model`：新建一个分支或子目录存放本套文件，
+> 在 Streamlit Cloud 新建 app 时把 **Main file path** 指向该分支/目录下的 `app.py`。
+> 但两个模型主题不同，独立仓库更便于在论文中分别给出链接。
+
+## 推理链路（与训练脚本严格一致）
+
+1. 按训练顺序取 10 个特征；缺失值用训练集均值（`scaler.mean_`）填补；
+2. 标准化：`(x - mean_) / scale_`，scaler 在完整内部队列 581 例上拟合；
+3. 构造 `xgb.DMatrix(x_scaled, feature_names=FEATURES)`；
+4. `booster.predict()` 对 `survival:cox` 输出 `exp(margin)`，即**风险比（hazard ratio）**，
+   数值越大风险越高，不是某一时点的绝对事件发生概率；
+5. 个体解释使用 XGBoost 原生 `pred_contribs=True`（margin 尺度的 tree SHAP + bias），
+   与训练脚本中 `shap.TreeExplainer.shap_values()` 数学等价，因此不需要安装 `shap`，
+   显著降低云端依赖冲突风险；
+6. 风险分层使用训练折 406 例风险评分的 33.3% / 66.7% 分位数
+   （0.4116 / 1.2279），属于**描述性分层**，不是临床验证过的界值。
+
+## 上线前建议确认的三点
+
+1. **疾病与模型名称**：当前页面标题为通用的 "XGBoost-Cox Survival Risk Prediction Model"，
+   建议按论文正式名称修改 `app.py` 中的 `st.title` / `page_title` 与 README 抬头。
+2. **PNI 的编码含义**：由 `scaler_params.npz` 反推（均值 0.1446、标准差 0.3517 与
+   `sqrt(p(1-p))` 完全吻合），该变量在训练数据中为 **0/1 二值指示变量**，
+   界面已做成下拉选择；请按论文中的定义补充 `0` 与 `1` 的具体含义。
+3. **影像组学特征单位/量纲**：7 个影像组学特征的输入范围按 `mean ± k·scale` 设定为
+   宽松的软边界，默认值取队列均值；如需在论文中说明，请补充各特征的提取软件与定义。
+
+## 模型性能（供 About 页与论文引用）
+
+| 队列 | n | 事件数 | C-index | 95% CI |
+|---|---|---|---|---|
+| 训练 | 406 | 108 | 0.9456 | 0.9236–0.9677 |
+| 内部测试 | 175 | 36 | 0.8113 | 0.7533–0.8692 |
+| 外部验证 | 171 | 41 | 0.7552 | 0.6907–0.8196 |
+
+## 免责声明
+
+仅供研究使用，非医疗器械，不得作为临床决策的唯一依据。
