@@ -9,8 +9,8 @@
 | 文件 | 说明 |
 |---|---|
 | `app.py` | Streamlit 主程序：单样本预测、批量 CSV 预测、模型信息三个页签 |
-| `requirements.txt` | 依赖（版本与训练环境对齐，xgboost 固定为 2.0.3） |
-| `.python-version` | 本地 Python 3.11 参考；云端版本需在部署界面的 Advanced settings 手动选择 |
+| `requirements.txt` | 依赖（版本与训练环境对齐，xgboost 固定为 2.0.3；**仅适用于 Python 3.11**） |
+| `.python-version` | 本地 Python 3.11 参考；**云端不读取该文件**，版本必须在 Advanced settings 手动选择 |
 | `.streamlit/config.toml` | 主题与 headless 配置 |
 | `xgboost-cox-seed3517-fold0.json` | 训练好的 XGBoost Booster |
 | `scaler_params.npz` | `mean_` / `scale_` / `var_` / `n_samples_seen_`（n = 581） |
@@ -58,11 +58,18 @@ streamlit run app.py
    - **Branch**：`main`
    - **Main file path**：`app.py`
    - **App URL / Custom subdomain**（可选但建议）：例如 `eorc-cox-risk`
-4. **关键一步**：点击 **Advanced settings** → **Python version** 下拉框选
-   **3.11** → **Save**。Community Cloud 默认是 3.12，而 `xgboost==2.0.3`
-   没有 3.12 的官方 wheel；仓库内的 `.python-version` 只供本地 pyenv 参考，
-   云端以该下拉框为准。
-5. 点击 **Deploy**，观察右侧构建日志；首次安装依赖约需几分钟。部署成功后
+4. **关键一步（不做必然部署失败）**：点击 **Advanced settings** → **Python version**
+   下拉框选 **3.11** → **Save**。
+   - 官方文档所述默认值 3.12 已过时；2026-12 实测云端默认为 **Python 3.14.11**
+     （日志首行 `Using Python 3.14.11 environment at: /home/adminuser/venv`）。
+   - 仓库内的 `.python-version` 只供本地 pyenv 参考，**云端不会读取**，
+     唯一生效途径是 Advanced settings 的下拉框。
+   - 本项目依赖 `numpy==1.26.4` / `pandas==2.2.3` / `matplotlib==3.9.2`，
+     且 `streamlit==1.39.0` 把 `pillow` 锁在 `<11`（即 10.4.0）；这些版本
+     均**只有 cp311/cp312 的官方 wheel**，在 3.14 上会被迫源码编译。
+5. 点击 **Deploy**，观察右侧构建日志。**自检**：日志出现
+   `Using Python 3.11.x environment` 即为设置生效，依赖约 2–5 分钟装完；
+   若仍显示 3.14，回到第 4 步重新保存并 **Reboot app**。部署成功后
    公开地址为 `https://eorc-cox-risk.streamlit.app/`（`*.streamlit.app`），
    `share.streamlit.io` 只是管理控制台，不要把它写进论文。
 
@@ -72,9 +79,36 @@ Streamlit Cloud 会监听 `main` 分支：向 GitHub 推送新的 `app.py` 或�
 改动会立即反映；依赖文件变更会触发重新安装（数分钟），也可在应用管理页
 点击 **Reboot app** 手动刷新。
 
-> 常见问题：构建日志若出现 `xgboost` 安装失败，优先检查 Advanced settings 中
-> Python 版本是否为 3.11。免费版应用在长时间无访问后会休眠，审稿人首次打开时
-> 需等待数十秒唤醒，属于正常现象。
+## 构建失败排查：`Error installing requirements`
+
+**症状**：页面报 `Error installing requirements`，日志停在 `Processing dependencies...`
+十余分钟，末尾出现 `Failed to build pillow==10.4.0` 与
+`RequiredDependencyException: zlib`（或 `The headers or library files could not be
+found for zlib`）。
+
+**根因（与包名拼写、内置模块无关）**：云端默认 Python 3.14.11，而本项目的
+pinned 依赖没有 cp314 二进制 wheel，安装器（先 uv、失败后回退 pip）只能
+从 sdist 源码编译。`numpy` / `pandas` / `matplotlib` 编译成功但耗时很长，
+`pillow 10.4.0` 编译时需要 zlib 开发头文件，云端 Debian 11 未预装，故整体失败。
+日志中的 `hint: pillow (v10.4.0) was included because streamlit (v1.39.0) depends on pillow`
+即指向该约束。
+
+**唯一推荐修复**（零代码改动，2–5 分钟）：
+
+1. `share.streamlit.io` → 该 app → **Settings**（或 **Manage app**）→ **Advanced settings**
+   → **Python version** 选 **3.11** → **Save**；
+2. 点击 **Reboot app**（或向 `main` 推送任意改动触发重建）；
+3. 看日志首行，必须是 `Using Python 3.11.x environment`；随后应出现
+   `Downloading ...-cp311-...whl`，不再有 `Building wheel for ...`。
+
+**不建议的两种绕路**：
+
+- 加 `packages.txt` 写入 `zlib1g-dev` 强行让 pillow 在 3.14 上编译：即使装成功，
+  `numpy 1.26.4` 的 C 扩展并不兼容 3.14，运行期大概率崩溃，且每次构建需 18 分钟以上。
+- 升级 xgboost / numpy 以适配 3.14：模型 JSON 由 xgboost 2.0.3 保存，升级会改变
+  预测数值，破坏与论文及补充材料 PDF 的一致性；2.0.3 也要求 numpy 1.x。
+
+> 免费版应用在长时间无访问后会休眠，审稿人首次打开时需等待数十秒唤醒，属于正常现象。
 
 > 若希望复用旧仓库 `tiaAI/PAS-Risk-Model`：新建一个分支或子目录存放本套文件，
 > 在 Streamlit Cloud 新建 app 时把 **Main file path** 指向该分支/目录下的 `app.py`。
@@ -87,10 +121,11 @@ Streamlit Cloud 会监听 `main` 分支：向 GitHub 推送新的 `app.py` 或�
 3. 构造 `xgb.DMatrix(x_scaled, feature_names=FEATURES)`；
 4. `booster.predict()` 对 `survival:cox` 输出 `exp(margin)`，即**风险比（hazard ratio）**，
    数值越大风险越高，不是某一时点的绝对事件发生概率；
-5. 个体解释使用 XGBoost 原生 `pred_contribs=True`（margin 尺度的树路径 SHAP 分解
-   + bias 项），与训练脚本 `shap.TreeExplainer.shap_values()` 采用同一类算法，
-   因此不需要安装 `shap`，显著降低云端依赖冲突风险；界面中给出
-   `bias + ΣSHAP = log(HR)` 的运行时一致性校验。
+5. 个体解释使用 `shap.TreeExplainer(booster, model_output="raw")` 取得 margin 尺度
+   的树 SHAP 值（与训练脚本同类算法），并以 `shap.force_plot(..., matplotlib=True)`
+   输出**力图**（写入内存缓冲区显示，不落盘）；界面给出
+   `base + ΣSHAP = log(HR)` 的运行时一致性校验。`shap==0.46.0` 已列入
+   `requirements.txt`，其在 Python 3.11 下有官方 wheel。
    由训练脚本 SHAP 输出反推的基准偏置为 -0.1345921（标准差 2.5e-07，406 例恒定），
    `exp(-0.1345921) = 0.87407`；
 6. 风险分层使用训练折 406 例风险评分的 33.3% / 66.7% 分位数

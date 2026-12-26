@@ -1,3 +1,7 @@
+# IMPORTANT: deploy on Python 3.11 (Streamlit Cloud > Advanced settings > Python version).
+# numpy 1.26.4 / pandas 2.2.3 / matplotlib 3.9.2 and pillow 10.4.0
+# (pulled in by streamlit 1.39.0) have no cp314 wheels; on the default
+# Python 3.14 they are compiled from source and pillow fails on missing zlib.
 streamlit==1.39.0
 xgboost==2.0.3
 shap==0.46.0
