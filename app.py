@@ -151,11 +151,11 @@ st.markdown(
     }
     div.stButton > button:hover { background-color: #0b3d69; color: #ffffff; }
 
-    .result-label { font-size: 16px; font-weight: 600; color: #5a6b80; }
-    .result-value { font-size: 48px; font-weight: 700; color: #0f4c81;
-                    line-height: 1.15; margin: .25rem 0 .9rem 0; }
-    .result-note { font-size: 17px; line-height: 1.7; color: #33465e; }
-    .force-title { font-size: 19px; font-weight: 700; color: #123b63;
+    .result-label { font-size: 19px; font-weight: 600; color: #5a6b80; }
+    .result-value { font-size: 60px; font-weight: 700; color: #0f4c81;
+                    line-height: 1.15; margin: .25rem 0 1rem 0; }
+    .result-note { font-size: 21px; line-height: 1.75; color: #33465e; }
+    .force-title { font-size: 23px; font-weight: 700; color: #123b63;
                    border-top: 1px solid #e3e9f2; padding-top: 1.2rem; margin-top: 1.6rem; }
     </style>
     """,
@@ -165,7 +165,7 @@ st.markdown(
 st.markdown(
     """
     <div class="header-band">
-      <div class="header-title">XGBoost-Cox Risk Model</div>
+      <div class="header-title">MRX-CoxNet</div>
       <div class="header-sub">Enter the 10 model features, then click Predict.</div>
     </div>
     """,
