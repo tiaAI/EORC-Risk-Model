@@ -10,7 +10,7 @@
 |---|---|
 | `app.py` | Streamlit 主程序：单样本预测、批量 CSV 预测、模型信息三个页签 |
 | `requirements.txt` | 依赖（版本与训练环境对齐，xgboost 固定为 2.0.3） |
-| `.python-version` | 指定 Python 3.11（Streamlit Cloud 读取该文件） |
+| `.python-version` | 本地 Python 3.11 参考；云端版本需在部署界面的 Advanced settings 手动选择 |
 | `.streamlit/config.toml` | 主题与 headless 配置 |
 | `xgboost-cox-seed3517-fold0.json` | 训练好的 XGBoost Booster |
 | `scaler_params.npz` | `mean_` / `scale_` / `var_` / `n_samples_seen_`（n = 581） |
@@ -50,22 +50,31 @@ streamlit run app.py
 ### 第 2 步：在 Streamlit Cloud 创建应用
 
 1. 打开 <https://share.streamlit.io/> 并用 GitHub 账号登录。
-2. 点击 **New app** → **Deploy a public app from an existing repository**
-   （新版界面为 `Create app` → `Deploy a public app from GitHub`）。
-3. 填写：
+2. 右上角点击 **Create app** → 在 "Do you already have an app?" 选择
+   **Yup, I have an app**。
+3. 填写（下拉候选不全时可手动输入，或点 **Paste GitHub URL** 直接粘贴
+   `app.py` 的 GitHub 链接）：
    - **Repository**：`tiaAI/EORC-Risk-Model`
    - **Branch**：`main`
    - **Main file path**：`app.py`
-   - **App URL**（自定义域名前缀）：例如 `eorc-cox-risk`
-4. 展开 **Advanced settings**，确认 **Python version = 3.11**
-   （本项目通过 `.python-version` 指定）。
-5. 点击 **Deploy**。首次构建约需 3–8 分钟；日志中出现
-   `You can now view your Streamlit app in your browser` 即部署成功。
+   - **App URL / Custom subdomain**（可选但建议）：例如 `eorc-cox-risk`
+4. **关键一步**：点击 **Advanced settings** → **Python version** 下拉框选
+   **3.11** → **Save**。Community Cloud 默认是 3.12，而 `xgboost==2.0.3`
+   没有 3.12 的官方 wheel；仓库内的 `.python-version` 只供本地 pyenv 参考，
+   云端以该下拉框为准。
+5. 点击 **Deploy**，观察右侧构建日志；首次安装依赖约需几分钟。部署成功后
+   公开地址为 `https://eorc-cox-risk.streamlit.app/`（`*.streamlit.app`），
+   `share.streamlit.io` 只是管理控制台，不要把它写进论文。
 
 ### 第 3 步：后续更新
 
 Streamlit Cloud 会监听 `main` 分支：向 GitHub 推送新的 `app.py` 或模型文件后，
-应用会自动重启；也可在应用管理页点击 **Reboot app** 手动刷新。
+改动会立即反映；依赖文件变更会触发重新安装（数分钟），也可在应用管理页
+点击 **Reboot app** 手动刷新。
+
+> 常见问题：构建日志若出现 `xgboost` 安装失败，优先检查 Advanced settings 中
+> Python 版本是否为 3.11。免费版应用在长时间无访问后会休眠，审稿人首次打开时
+> 需等待数十秒唤醒，属于正常现象。
 
 > 若希望复用旧仓库 `tiaAI/PAS-Risk-Model`：新建一个分支或子目录存放本套文件，
 > 在 Streamlit Cloud 新建 app 时把 **Main file path** 指向该分支/目录下的 `app.py`。
