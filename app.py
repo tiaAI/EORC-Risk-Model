@@ -247,7 +247,7 @@ with tab_single:
             if s["key"] == "PNI":
                 values[s["key"]] = st.selectbox(
                     s["label"], options=[0, 1], index=0,
-                    format_func=lambda v: f"{v} ({'reference / negative' if v == 0 else 'positive'})",
+                    format_func=lambda v: f"{v} (encoded value {v})",
                     help=s["note"], key="input_PNI",
                 )
             else:
@@ -274,7 +274,9 @@ with tab_single:
 
     st.caption(
         "Input limits are soft guards. The model was trained on standardised values; "
-        "extreme inputs produce extrapolated risk scores."
+        "extreme inputs produce extrapolated risk scores. Defaults are the training-cohort "
+        "means: because the tree ensemble is non-linear, this average-feature profile is "
+        "not equivalent to the cohort's median risk score."
     )
     run = st.button("Predict risk", type="primary", use_container_width=True)
 

@@ -78,9 +78,12 @@ Streamlit Cloud 会监听 `main` 分支：向 GitHub 推送新的 `app.py` 或�
 3. 构造 `xgb.DMatrix(x_scaled, feature_names=FEATURES)`；
 4. `booster.predict()` 对 `survival:cox` 输出 `exp(margin)`，即**风险比（hazard ratio）**，
    数值越大风险越高，不是某一时点的绝对事件发生概率；
-5. 个体解释使用 XGBoost 原生 `pred_contribs=True`（margin 尺度的 tree SHAP + bias），
-   与训练脚本中 `shap.TreeExplainer.shap_values()` 数学等价，因此不需要安装 `shap`，
-   显著降低云端依赖冲突风险；
+5. 个体解释使用 XGBoost 原生 `pred_contribs=True`（margin 尺度的树路径 SHAP 分解
+   + bias 项），与训练脚本 `shap.TreeExplainer.shap_values()` 采用同一类算法，
+   因此不需要安装 `shap`，显著降低云端依赖冲突风险；界面中给出
+   `bias + ΣSHAP = log(HR)` 的运行时一致性校验。
+   由训练脚本 SHAP 输出反推的基准偏置为 -0.1345921（标准差 2.5e-07，406 例恒定），
+   `exp(-0.1345921) = 0.87407`；
 6. 风险分层使用训练折 406 例风险评分的 33.3% / 66.7% 分位数
    （0.4116 / 1.2279），属于**描述性分层**，不是临床验证过的界值。
 
@@ -93,6 +96,8 @@ Streamlit Cloud 会监听 `main` 分支：向 GitHub 推送新的 `app.py` 或�
    界面已做成下拉选择；请按论文中的定义补充 `0` 与 `1` 的具体含义。
 3. **影像组学特征单位/量纲**：7 个影像组学特征的输入范围按 `mean ± k·scale` 设定为
    宽松的软边界，默认值取队列均值；如需在论文中说明，请补充各特征的提取软件与定义。
+   注意：由于 GBDT 非线性，"队列均值特征剖面"并不等于队列风险中位数（该默认剖面
+   对应的风险比约为 3.61），界面中已就此给出提示。
 
 ## 模型性能（供 About 页与论文引用）
 
