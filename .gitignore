@@ -3,3 +3,7 @@ __pycache__/
 .venv/
 venv/
 .DS_Store
+# Local research sample data: contains the full unselected feature matrix,
+# intentionally excluded from the public repository. Only the 10 selected
+# values of case 136 are embedded as example defaults in app.py.
+case_show.csv

@@ -116,6 +116,39 @@ Streamlit Cloud 会监听 `main` 分支：向 GitHub 推送新的 `app.py` 或�
 | 内部测试 | 175 | 36 | 0.8113 | 0.7533–0.8692 |
 | 外部验证 | 171 | 41 | 0.7552 | 0.6907–0.8196 |
 
+## 部署超过 10 分钟仍无页面：排查与修复
+
+**首要原因（概率最高）**：Community Cloud 默认 Python 3.12，而 `xgboost==2.0.3`
+只提供到 cp311 的官方 wheel。若部署时未在 Advanced settings 手动选 3.11，
+pip 会**从源码编译 XGBoost C++**，耗时 10–30 分钟甚至直接失败，页面自然一直不出现。
+
+判断方法：在应用页右侧打开 **Logs**（需仓库写权限），若停留在
+`Installing requirements...` 或出现 `Building wheel for xgboost` /
+`ERROR: Could not build wheels for xgboost`，即可确认。
+
+修复步骤（最快）：
+1. `share.streamlit.io` → 打开该 app → 右上角菜单 → **Settings** → **Advanced settings**。
+2. **Python version** 选 **3.11** → **Save** → **Reboot app**。
+3. 观察 Logs：正常时应依次出现安装依赖、`Starting up`、应用 URL，全程约 2–5 分钟
+   （本版新增 `shap==0.46.0`，会连带安装 numba / llvmlite / scikit-learn，比首版多 1–2 分钟）。
+
+其他可能原因：
+- 免费版应用长时间无访问会休眠，首次打开需等待数十秒唤醒（正常）。
+- 依赖文件变更后 Community Cloud 会重新安装依赖，需数分钟。
+- 若确实无法切换 Python 版本，可把 `requirements.txt` 中 `xgboost==2.0.3` 改为
+  `xgboost==2.1.4`（提供 cp312 wheel），但**上线前必须在本地用同一病例核对预测值一致**，
+  因为模型 JSON 由 2.0.3 保存。
+
+## 页面与输出（本版）
+
+- 界面改为渐变 hero 区、指标卡片、彩色风险分层条与分区标题；侧边栏给出模型摘要与性能。
+- 默认载入 `case_show.csv` 中 **id = 136** 的阳性样本（DFS = 1，14.03 个月）：
+  HR = 4.0223，训练折第 86.7 百分位，属高风险组。另有
+  "Load example: case 136" 与 "Reset to cohort means" 两个快捷按钮。
+- 预测后输出 **SHAP force plot**（`shap.TreeExplainer` + `shap.force_plot(..., matplotlib=True)`），
+  红色特征推高 log-hazard、蓝色特征降低；图下给出 base value、SHAP 之和与
+  log-hazard margin 的一致性说明。批量预测与模型信息页保留。
+
 ## 免责声明
 
 仅供研究使用，非医疗器械，不得作为临床决策的唯一依据。
