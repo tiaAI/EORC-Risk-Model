@@ -2,9 +2,14 @@
 # numpy 1.26.4 / pandas 2.2.3 / matplotlib 3.9.2 and pillow 10.4.0
 # (pulled in by streamlit 1.39.0) have no cp314 wheels; on the default
 # Python 3.14 they are compiled from source and pillow fails on missing zlib.
+# pyarrow MUST stay <26: pyarrow>=26 requires NumPy>=2.0 at import time but does
+# NOT declare it in METADATA, so uv/pip cannot see the conflict; streamlit only
+# asks for pyarrow>=7.0 and otherwise resolves to 27.0.0 -> ImportError on st.dataframe.
+# pyarrow 17.0.0 is contemporary with numpy 1.26.4 / streamlit 1.39.0 (same ABI).
 streamlit==1.39.0
 xgboost==2.0.3
 shap==0.46.0
 numpy==1.26.4
+pyarrow==17.0.0
 pandas==2.2.3
 matplotlib==3.9.2

@@ -9,7 +9,7 @@
 | 文件 | 说明 |
 |---|---|
 | `app.py` | Streamlit 主程序：单样本预测、批量 CSV 预测、模型信息三个页签 |
-| `requirements.txt` | 依赖（版本与训练环境对齐，xgboost 固定为 2.0.3；**仅适用于 Python 3.11**） |
+| `requirements.txt` | 依赖（与训练环境对齐：xgboost 2.0.3、numpy 1.26.4、pyarrow 17.0.0；**仅适用于 Python 3.11**） |
 | `.python-version` | 本地 Python 3.11 参考；**云端不读取该文件**，版本必须在 Advanced settings 手动选择 |
 | `.streamlit/config.toml` | 主题与 headless 配置 |
 | `xgboost-cox-seed3517-fold0.json` | 训练好的 XGBoost Booster |
@@ -107,6 +107,28 @@ pinned 依赖没有 cp314 二进制 wheel，安装器（先 uv、失败后回退
   `numpy 1.26.4` 的 C 扩展并不兼容 3.14，运行期大概率崩溃，且每次构建需 18 分钟以上。
 - 升级 xgboost / numpy 以适配 3.14：模型 JSON 由 xgboost 2.0.3 保存，升级会改变
   预测数值，破坏与论文及补充材料 PDF 的一致性；2.0.3 也要求 numpy 1.x。
+
+## 运行期排查：`ImportError: pyarrow requires NumPy 2.0 or newer`
+
+**症状**：依赖已安装成功（日志出现 `Processed dependencies!`），但页面显示
+`This app has encountered an error` 加一整段 traceback，末行为
+`ImportError: pyarrow requires NumPy 2.0 or newer, found 1.26.4`，起点是
+`st.dataframe(...)` → `streamlit/elements/arrow.py` → `pyarrow/__init__.py`。
+
+**根因**：`streamlit==1.39.0` 只声明 `pyarrow>=7.0`，uv 因而解析到最新的
+`pyarrow 27.0.0`。自 **26.0.0**（2026-10-09）起，pyarrow 在 `pyarrow/lib.pyx`
+里对已安装的 NumPy 做运行时检查、要求 ≥ 2.0，但**该约束不写进 wheel 的
+METADATA**，pip/uv 在解析阶段看不到冲突（`Resolved 57 packages` 正常通过），
+只有真正 `import pyarrow` 时才报错。本项目必须固定 `numpy==1.26.4`
+（训练环境对齐且 xgboost 2.0.3 依赖 numpy 1.x），因此只能反向约束 pyarrow。
+
+**修复**：`requirements.txt` 已加入 `pyarrow==17.0.0`（实测 pyarrow ≤ 25.0.1
+与 numpy 1.26.4 兼容；17.0.0 与 numpy 1.26.4 / streamlit 1.39.0 同期、ABI 一致）。
+推送该改动后云端自动重建，日志中应出现 `+ pyarrow==17.0.0` 而非 27.0.0。
+
+> 不建议升级 numpy 到 2.x：`xgboost 2.0.3` 的 C 扩展基于 numpy 1.x 构建，
+> 在 numpy 2 下会出现 `numpy.dtype size changed` 类 ABI 错误，且改变推理环境
+> 可能影响与论文数值的一致性。
 
 > 免费版应用在长时间无访问后会休眠，审稿人首次打开时需等待数十秒唤醒，属于正常现象。
 
