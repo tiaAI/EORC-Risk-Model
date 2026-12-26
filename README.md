@@ -8,7 +8,7 @@
 
 | 文件 | 说明 |
 |---|---|
-| `app.py` | Streamlit 主程序：极简单页（标题 → 10 个输入 → Predict → 结果文字 → SHAP 力图） |
+| `app.py` | Streamlit 主程序：横向双栏单页（左：10 个输入 + Predict；右：结果文字 + SHAP 力图） |
 | `requirements.txt` | 依赖（与训练环境对齐：xgboost 2.0.3、numpy 1.26.4、pyarrow 17.0.0；**仅适用于 Python 3.11**） |
 | `.python-version` | 本地 Python 3.11 参考；**云端不读取该文件**，版本必须在 Advanced settings 手动选择 |
 | `.streamlit/config.toml` | 主题与 headless 配置 |
@@ -175,15 +175,19 @@ METADATA**，pip/uv 在解析阶段看不到冲突（`Resolved 57 packages` 正�
 
 ## 页面与输出（本版）
 
-按参考图 `fig.4.pdf` 的极简风格重做，**页面不再显示论文信息**：
+按横向仪表盘版式重做（深蓝＋白灰），**页面不再显示论文信息**，仍为单页：
 
-- 单页单列：标题 → 10 个数字输入框 → `Predict` 按钮 → 两行纯文本结果 → SHAP 力图。
+- 顶部深蓝渐变标题横幅；主体为左右两个圆角白色卡片
+  （`layout="wide"` + `st.columns` + `st.container(border=True)`），
+  左窄栏为 10 个数字输入框与 `Predict` 按钮，右宽栏为结果文字与 SHAP 力图。
+- 字号整体放大：标题 32px、栏目标题 21px、输入标签 15px、输入框 16px、
+  按钮 17px、结果数值 48px、说明文字 17px。
 - 无侧边栏、无页签、无指标卡、无批量预测、无模型配置 / C-index 表、无免责声明。
 - 默认值仍为 `case_show.csv` 中 **id = 136** 的阳性样本（DFS = 1，14.03 个月）：
   HR = 4.0223，训练折第 86.7 百分位，高风险组。
 - 结果文字给出风险比（HR）与一句通俗解释；HR 是相对风险评分，不是某时点的绝对事件概率。
-- 底部输出 **SHAP force plot**（`shap.TreeExplainer` + `shap.force_plot(..., matplotlib=True)`），
-  红色特征推高 log-hazard、蓝色特征降低。
+- 右栏结果下方输出 **SHAP force plot**（`shap.TreeExplainer` +
+  `shap.force_plot(..., matplotlib=True)`），红色特征推高 log-hazard、蓝色特征降低。
 
 ## 免责声明
 

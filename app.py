@@ -1,7 +1,7 @@
 """Minimal online inference app for the XGBoost-Cox survival risk model.
 
-Layout follows the reference figure (PAS Risk Model): a short title, one column
-of numeric inputs, a Predict button, plain-text result and a SHAP force plot.
+Layout: wide two-column dashboard -- left card holds the 10 numeric inputs and
+the Predict button, right card holds the result and the SHAP force plot.
 
 Inference contract (identical to xgboost_model.py):
     1. Select the 10 features in training order.
@@ -100,7 +100,7 @@ def render_force_plot(explainer, x_scaled, raw):
     base = float(np.asarray(explainer.expected_value).ravel()[0])
     fig = shap.force_plot(
         base, sv, pd.DataFrame(raw, columns=FEATURES),
-        matplotlib=True, show=False, figsize=(16, 3),
+        matplotlib=True, show=False, figsize=(16, 4),
         text_rotation=12, contribution_threshold=0.02,
     )
     buf = io.BytesIO()
@@ -113,56 +113,118 @@ def render_force_plot(explainer, x_scaled, raw):
 # --------------------------------------------------------------------------- #
 # Page
 # --------------------------------------------------------------------------- #
-st.set_page_config(page_title="XGBoost-Cox Risk Model", layout="centered")
+st.set_page_config(page_title="XGBoost-Cox Risk Model", layout="wide")
 
 st.markdown(
     """
     <style>
-    .main .block-container { max-width: 660px; padding-top: 2.2rem; padding-bottom: 3rem; }
-    .stApp { background-color: #ffffff; }
-    h1 { font-size: 26px !important; font-weight: 700 !important; color: #262730 !important; }
-    div[data-testid="stWidgetLabel"] p { font-size: 12px !important; color: #4a4a4a !important; }
-    div[data-testid="stNumberInput"] input { background-color: #f0f3f8; }
+    .main .block-container { max-width: 1240px; padding-top: 1.6rem; padding-bottom: 3rem; }
+    .stApp { background-color: #f4f7fb; }
+
+    .header-band {
+        background: linear-gradient(90deg, #0f4c81 0%, #2b7ab8 100%);
+        border-radius: 12px; padding: 1.15rem 1.8rem 1.25rem 1.8rem;
+        margin-bottom: 1.5rem; box-shadow: 0 3px 14px rgba(15,76,129,.15);
+    }
+    .header-title { font-size: 32px; font-weight: 700; color: #ffffff; letter-spacing: .2px; }
+    .header-sub { font-size: 16px; color: #dce9f5; margin-top: .25rem; }
+
+    div[data-testid="stVerticalBlockBorderWrapper"] {
+        background-color: #ffffff !important;
+        border: 1px solid #e1e8f2 !important;
+        border-radius: 12px !important;
+        box-shadow: 0 3px 14px rgba(15,76,129,.06);
+    }
+    .panel-title { font-size: 21px; font-weight: 700; color: #123b63; margin-bottom: 1rem; }
+
+    div[data-testid="stWidgetLabel"] p {
+        font-size: 15px !important; font-weight: 600 !important; color: #33465e !important;
+    }
+    div[data-testid="stNumberInput"] input {
+        background-color: #f7f9fc; font-size: 16px !important;
+        border: 1px solid #dce4ee; border-radius: 8px;
+    }
+    div.stButton > button {
+        font-size: 17px !important; font-weight: 600 !important;
+        background-color: #0f4c81; color: #ffffff; border: none;
+        border-radius: 8px; padding: .65rem 1rem; margin-top: .7rem;
+    }
+    div.stButton > button:hover { background-color: #0b3d69; color: #ffffff; }
+
+    .result-label { font-size: 16px; font-weight: 600; color: #5a6b80; }
+    .result-value { font-size: 48px; font-weight: 700; color: #0f4c81;
+                    line-height: 1.15; margin: .25rem 0 .9rem 0; }
+    .result-note { font-size: 17px; line-height: 1.7; color: #33465e; }
+    .force-title { font-size: 19px; font-weight: 700; color: #123b63;
+                   border-top: 1px solid #e3e9f2; padding-top: 1.2rem; margin-top: 1.6rem; }
     </style>
     """,
     unsafe_allow_html=True,
 )
 
-st.title("XGBoost-Cox Risk Model")
+st.markdown(
+    """
+    <div class="header-band">
+      <div class="header-title">XGBoost-Cox Risk Model</div>
+      <div class="header-sub">Enter the 10 model features, then click Predict.</div>
+    </div>
+    """,
+    unsafe_allow_html=True,
+)
 
 booster, mean, scale, reference, explainer = load_assets()
 
-values = {}
-for spec in INPUTS:
-    values[spec["key"]] = st.number_input(
-        spec["label"],
-        min_value=float(spec["lo"]), max_value=float(spec["hi"]),
-        value=float(CASE_136[spec["key"]]),
-        step=float(spec["step"]), format=spec["fmt"],
-        key=f"input_{spec['key']}",
-    )
+left, right = st.columns([1, 1.9], gap="large")
 
-if st.button("Predict"):
-    raw = np.array([[float(values[k]) for k in FEATURES]], dtype=float)
-    x = np.where(np.isnan(raw), mean, raw)
-    x_scaled = (x - mean) / scale
-    dmat = xgb.DMatrix(x_scaled, feature_names=FEATURES)
-    risk = float(np.asarray(booster.predict(dmat), dtype=float)[0])
-    percentile = float(np.searchsorted(reference, risk, side="right") / len(reference) * 100)
-    group = ("High risk" if risk >= HIGH_CUTOFF else
-             "Low risk" if risk < LOW_CUTOFF else "Intermediate risk")
+with left:
+    with st.container(border=True):
+        st.markdown('<div class="panel-title">Input features</div>',
+                    unsafe_allow_html=True)
+        values = {}
+        for spec in INPUTS:
+            values[spec["key"]] = st.number_input(
+                spec["label"],
+                min_value=float(spec["lo"]), max_value=float(spec["hi"]),
+                value=float(CASE_136[spec["key"]]),
+                step=float(spec["step"]), format=spec["fmt"],
+                key=f"input_{spec['key']}",
+            )
+        st.button("Predict", use_container_width=True)
 
-    st.write(f"Predicted Risk Score (Hazard Ratio): {risk:.4f}")
-    st.write(
-        f"The model predicts a hazard ratio of {risk:.4f}. "
-        f"Larger values indicate higher relative risk (shorter predicted survival). "
-        f"This case is in the {group.lower()} group "
-        f"({percentile:.1f}th percentile of the training cohort)."
-    )
+with right:
+    with st.container(border=True):
+        st.markdown('<div class="panel-title">Prediction</div>',
+                    unsafe_allow_html=True)
 
-    try:
-        png = render_force_plot(explainer, x_scaled, raw)
-        st.image(png, use_column_width=True)
-    except Exception as exc:
-        st.warning(f"SHAP force plot could not be rendered: {exc}")
-    plt.close("all")
+        raw = np.array([[float(values[k]) for k in FEATURES]], dtype=float)
+        x = np.where(np.isnan(raw), mean, raw)
+        x_scaled = (x - mean) / scale
+        dmat = xgb.DMatrix(x_scaled, feature_names=FEATURES)
+        risk = float(np.asarray(booster.predict(dmat), dtype=float)[0])
+        percentile = float(
+            np.searchsorted(reference, risk, side="right") / len(reference) * 100
+        )
+        group = ("high risk" if risk >= HIGH_CUTOFF else
+                 "low risk" if risk < LOW_CUTOFF else "intermediate risk")
+
+        st.markdown(
+            f"""
+            <div class="result-label">Predicted Risk Score (Hazard Ratio)</div>
+            <div class="result-value">{risk:.4f}</div>
+            <div class="result-note">
+              The model predicts a hazard ratio of {risk:.4f}. Larger values indicate
+              higher relative risk (shorter predicted survival). This case is in the
+              <b>{group}</b> group ({percentile:.1f}th percentile of the training cohort).
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+
+        st.markdown('<div class="force-title">SHAP force plot</div>',
+                    unsafe_allow_html=True)
+        try:
+            png = render_force_plot(explainer, x_scaled, raw)
+            st.image(png, use_column_width=True)
+        except Exception as exc:
+            st.warning(f"SHAP force plot could not be rendered: {exc}")
+        plt.close("all")
